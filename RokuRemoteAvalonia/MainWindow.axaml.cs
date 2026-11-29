@@ -76,12 +76,15 @@ namespace RokuRemoteAvalonia
         private IReadOnlyList<WindowTransparencyLevel>? _savedTransparencyLevelHint;
         private Thickness _savedRootGridMargin;
         private Thickness _savedContentGridMargin;
+        private GridLength _savedRemoteColumnWidth;
         private GridLength _savedSpacerColumnWidth;
         private GridLength _savedAppsColumnWidth;
 
         // Keyboard mode
         private bool _keyboardEnabled = false;
         private RokuKeyboard? _directKeyboard;
+        private bool _isExpandedForKeyboard = false;
+        private double _preKeyboardWidth;
 
         // Cross-platform mic capture + WebSocket streamer
         private readonly RRemote.Roku.VoiceStreamer _voiceStreamer = new();
@@ -769,6 +772,7 @@ namespace RokuRemoteAvalonia
                 _savedTransparencyLevelHint = TransparencyLevelHint;
                 _savedRootGridMargin = RootGrid.Margin;
                 _savedContentGridMargin = ContentGrid.Margin;
+                _savedRemoteColumnWidth = ContentGrid.ColumnDefinitions[0].Width;
                 _savedSpacerColumnWidth = ContentGrid.ColumnDefinitions[1].Width;
                 _savedAppsColumnWidth = ContentGrid.ColumnDefinitions[2].Width;
 
@@ -806,13 +810,21 @@ namespace RokuRemoteAvalonia
                 ContentGrid.Margin = _savedContentGridMargin;
                 ContentGrid.ColumnDefinitions[1].Width = _savedSpacerColumnWidth;
                 ContentGrid.ColumnDefinitions[2].Width = _savedAppsColumnWidth;
-                ContentGrid.ColumnDefinitions[0].Width = new GridLength(350);
+                ContentGrid.ColumnDefinitions[0].Width = _savedRemoteColumnWidth;
 
                 // Restore min-size first so the explicit Width/Height are not clamped.
                 MinWidth = _savedMinWidth;
                 MinHeight = _savedMinHeight;
                 Width = _savedWidth;
                 Height = _savedHeight;
+
+                // Keyboard may have been turned on while the sidebar was hidden.
+                if (KeyboardEnabled && !_isExpandedForKeyboard)
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.Post(
+                        ExpandSidebarForKeyboard,
+                        Avalonia.Threading.DispatcherPriority.Background);
+                }
             }
         }
 
@@ -1067,6 +1079,53 @@ namespace RokuRemoteAvalonia
 
                 appsGrid.Children.Add(_directKeyboard);
             }
+
+            ExpandSidebarForKeyboard();
+        }
+
+        // Grows the window so the sidebar (the star-sized column) is wide enough to show
+        // the whole keyboard. Height is fixed to the remote, so only width changes.
+        // The previous width is remembered and restored on hide.
+        private void ExpandSidebarForKeyboard()
+        {
+            if (_directKeyboard == null || _isExpandedForKeyboard || IsRemoteOnlyMode) return;
+            if (WindowState != WindowState.Normal) return;
+
+            if (_directKeyboard.Parent is not Grid appsGrid || appsGrid.Bounds.Width <= 0) return;
+
+            _directKeyboard.Measure(Size.Infinity);
+            var extraWidth = Math.Ceiling(_directKeyboard.DesiredSize.Width - appsGrid.Bounds.Width);
+            if (extraWidth <= 0) return;
+
+            _preKeyboardWidth = Width;
+
+            var newWidth = Width + extraWidth;
+            var screen = Screens.ScreenFromWindow(this);
+            if (screen != null)
+            {
+                newWidth = Math.Min(newWidth, screen.WorkingArea.Width / screen.Scaling);
+            }
+
+            Width = Math.Max(Width, newWidth);
+            _isExpandedForKeyboard = true;
+        }
+
+        private void RestoreSidebarAfterKeyboard()
+        {
+            if (!_isExpandedForKeyboard) return;
+            _isExpandedForKeyboard = false;
+
+            if (IsRemoteOnlyMode)
+            {
+                // Window is currently sized to the remote; make leaving remote-only
+                // mode return to the pre-keyboard width instead of the expanded one.
+                _savedWidth = _preKeyboardWidth;
+                return;
+            }
+
+            if (WindowState != WindowState.Normal) return;
+
+            Width = _preKeyboardWidth;
         }
 
         private void HideDirectKeyboard()
@@ -1087,6 +1146,8 @@ namespace RokuRemoteAvalonia
 
             ShowKeyboard = false;
             ShowInstalledApps = true;
+
+            RestoreSidebarAfterKeyboard();
         }
 
         private async Task SendKeyboardInput(string key)

@@ -10,8 +10,8 @@
         x:DataType="vm:MainWindow"
         Title="Roku Remote Control - Avalonia"
         Icon="avares://RokuRemoteAvalonia/Assets/roku-remote.ico"
-        MinWidth="750" MinHeight="850"
-        Width="750" Height="850">
+        MinWidth="750" MinHeight="752"
+        Width="750" Height="752">
 
 	<Window.Resources>
 		<!-- Remote Control Gradient Background -->
@@ -181,23 +181,24 @@
 		<!-- Main Content -->
 		<Grid Name="ContentGrid" Grid.Row="1" Margin="0,20,0,0">
 			<Grid.ColumnDefinitions>
-				<ColumnDefinition Width="350"/>
+				<ColumnDefinition Width="264"/>
 				<ColumnDefinition Width="20"/>
 				<ColumnDefinition Width="*"/>
 			</Grid.ColumnDefinitions>
 
 			<!-- Roku Remote Panel - Enhanced to look like actual remote -->
-<Grid Grid.Column="0" Width="240" Height="632" VerticalAlignment="Top">
+<Grid Grid.Column="0" Width="220" Height="607" VerticalAlignment="Top">
 	
 	<!-- Front face of the remote -->
-	<Border Background="{StaticResource RemoteGradient}"
+	<Border Name="RemoteBody"
+			Background="{StaticResource RemoteGradient}"
 			CornerRadius="15,15,25,25"
-			Padding="20,30,20,40"
+			Padding="10,25,10,15"
 			IsEnabled="{Binding IsConnected}"
 			BorderBrush="#3A3A4A"
 			BorderThickness="1"
-			Width="240"
-			Height="620"
+			Width="220"
+			Height="595"
 			VerticalAlignment="Top"
 			BoxShadow="0 22 50 0 #C0000000, 0 6 12 0 #70000000, inset 0 2 2 0 #4DFFFFFF, inset 0 -5 14 0 #66000000, inset 7 0 16 0 #40000000, inset -7 0 16 0 #40000000">
 
@@ -732,6 +733,8 @@
 
 		<!-- Apps Panel -->
 		<Border Grid.Column="2"
+				Height="{Binding #RemoteBody.Height}"
+				VerticalAlignment="Top"
 				BorderBrush="Gray"
 				BorderThickness="1"
 				CornerRadius="10"
